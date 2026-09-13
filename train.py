@@ -260,7 +260,8 @@ def scene_reconstruction(dataset, opt, hyper, pipe, testing_iterations, saving_i
             sort_t  = torch.argsort(times, descending=False)
             deforms = torch.cat([torch.stack(lst).flatten(start_dim=2) for lst in all_deforms], dim=2)[sort_t]
             visi_counts = torch.cat(visibility_filter_list)[sort_t] # (2, #G)
-            grad_counts = torch.cat([(tensor.grad.sum(dim=1) > 1e-9).unsqueeze(0) for tensor in viewspace_point_tensor_list])[sort_t]
+            # Screen-space gradient activity must not depend on direction or signed cancellation.
+            grad_counts = torch.cat([(tensor.grad[:, :2].abs().sum(dim=1) > 1e-9).unsqueeze(0) for tensor in viewspace_point_tensor_list])[sort_t]
             times = times[sort_t]
             
             if h_stage:
