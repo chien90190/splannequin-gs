@@ -18,6 +18,7 @@ git submodule update --init --recursive
 conda create -n splannequin python=3.8 -y
 conda activate splannequin
 
+# the CUDA submodules build with CUDA 11.7 and gcc-10
 module load cuda/11.7
 export CC=/usr/bin/gcc-10
 export CXX=/usr/bin/g++-10
@@ -34,20 +35,21 @@ pip install -e submodules/simple-knn
 Download `EvaluationNet.pth.tar` following the instructions at [ViewEvaluationNet](https://github.com/zijunwei/ViewEvaluationNet) and place it in the `./models/` directory. This model is used for `aesthetic` evaluation mode.
 
 ### Splannequin Dataset
-First, download the dataset metadata from [Hugging Face](https://huggingface.co/datasets/chien90190/Splannequin) to get `dataset.csv`.
-
-Then, run the scripts to download frames and generate 3D reconstruction data:
+The [Hugging Face dataset](https://huggingface.co/datasets/chien90190/Splannequin) lists the 10 scenes in `dataset.csv` (YouTube link, time range, fps). Download the frames and run COLMAP on them:
 
 ```shell
-# 1. Download frames from YouTube
+# 1. Get the scene list
+wget -P data https://huggingface.co/datasets/chien90190/Splannequin/resolve/main/dataset.csv
+
+# 2. Download frames from YouTube into ./data/splannequin/<scene>/images (needs ffmpeg)
 python scripts/download.py
 
-# 2. (Optional) Run COLMAP
+# 3. Run COLMAP on every scene
 python scripts/colmap.py ./data/splannequin --gpu
 ```
-Due to YouTube encoding changes, downloaded frames may have slight temporal jitter compared to the original research data. `We strongly recommend running the COLMAP script` above to generate aligned camera poses, replacing any provided metadata.
+The Hugging Face dataset also has the COLMAP results of the paper (`<scene>/sparse`, `database.db`). Due to YouTube encoding changes, re-downloaded frames may differ slightly from the original ones, so we recommend running COLMAP on your own frames instead of using these. `colmap.py` skips a scene that already has a reconstruction.
 
-The script will automatically organize the data into the required format:
+Each scene folder then looks like:
 
 ```shell
 video_folder/
@@ -72,38 +74,41 @@ python scripts/colmap.py path/to/my_video --gpu
 
 ## Training
 
-For training a scenes such as `1.1` scene, run
+To train a scene such as `1.1`, run
 
 ```shell
-bash scripts/train.sh ./data/splannequin/1.1
+bash scripts/train.sh ./data/splannequin/1.1              # Splannequin, saved to ./exp/splannequin/1.1
+bash scripts/train.sh ./data/splannequin/1.1 --baseline   # 4DGS baseline, saved to ./exp/baseline/1.1
 ```
 
 ## Rendering
 
-Run the following script to render the images. We provide several modes for rendering:
+`render.py` has these rendering modes:
 
 - `normal`: renders the scene as a video with regular time running.
 - `fixed-time-view`: fix the entire scene in a single timestamp. 
 - `time-sweeping-view`: select a view and then run the timestamps.
-- `fixed-time-smooth`: fix the entire scene in a single timestamp with a interpolated original trajectory. 
+- `fixed-time-smooth`: fix the entire scene in a single timestamp with an interpolated original trajectory.
+
+`scripts/render.sh` renders `normal` and `fixed-time-view` into `<model>/eval/ours_<iteration>/<mode>/`; for the other modes, change `--render_modes` in the script.
 
 ```shell
-# to run all timestamp indicies as the fixed time for the scene (every 8th timestamps)
-bash scripts/render.sh ./exp/splannequin/1.1 
+# freeze at every 8th frame (one video per frozen time)
+bash scripts/render.sh ./exp/splannequin/1.1
 
-# to run selected timestamp indicies (every index corresponds to every 8th frames)
+# freeze at selected ones only (index i is frame 8*i)
 bash scripts/render.sh ./exp/splannequin/1.1 0,1,2,3,4
 ```
 
 ## Evaluation
 
-You can just run the following script to evaluate the model. It runs `aesthetic` (ViewEvaluationNet), `musiq`, `topiq_nr`, `hyperiqa`, and `clipiqa`.
+The following script scores the `fixed-time-view` videos with `aesthetic` (ViewEvaluationNet), `musiq`, `topiq_nr`, `hyperiqa`, and `clipiqa`, and writes the results to `./results/<method>/<metric>/`.
 
-```
+```shell
 bash scripts/eval.sh ./exp/splannequin/1.1
 ```
 
-### Evlauation by COVER
+### Evaluation by COVER
 Follow the instruction in [COVER](https://github.com/taco-group/COVER) to process the videos.
 
 ## Contributions
@@ -117,7 +122,7 @@ Some source code of ours is borrowed from [3DGS](https://github.com/graphdeco-in
 
 ```
 @InProceedings{chien2026splannequin,
-  author    = {Hao-Jen Chien, Yi-Chuan Huang, Chung-Ho Wu, Wei-Lun Chao, Yu-Lun Liu},
+  author    = {Hao-Jen Chien and Yi-Chuan Huang and Chung-Ho Wu and Wei-Lun Chao and Yu-Lun Liu},
   title     = {Splannequin: Freezing Monocular Mannequin-Challenge Footage with Dual-Detection Splatting},
   booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
   month     = {March},
