@@ -1,6 +1,6 @@
 # Splannequin: Freezing Monocular Mannequin-Challenge Footage with Dual-Detection Splatting
 ## WACV 2026
-### [Project Page](https://chien90190.github.io/splannequin/) | [arXiv Paper](https://arxiv.org/abs/2512.05113)
+### [Project Page](https://chien90190.github.io/splannequin/) | [arXiv Paper](https://arxiv.org/abs/2512.05113) | [Dataset](https://huggingface.co/datasets/chien90190/Splannequin)
 
 ![block](assets/teaser.jpg)
 
