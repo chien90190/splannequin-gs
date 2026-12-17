@@ -8,7 +8,7 @@ from .config import Config
 from .models import create_model
 from .loader import load_batch
 from .process import compute_sequence_metrics, format_output
-from .discovery import find_image_directories, list_images
+from .discovery import find_image_directories, list_images, scene_and_method
 from .writers import write_detailed_csv, write_summary_json, write_quality_plot
 
 def _log(verbose, msg): 
@@ -117,14 +117,13 @@ class QualityAssessor:
 
     def run(self, base_dir: str, mode: str = "normal", type_name: str = "", out_dir: str = "./results"):
         
-        # find path
-        self.method = base_dir.split('/')[2]
-        self.out_dir = os.path.join(out_dir, self.method, self.cfg.model_type)
         pairs = find_image_directories(base_dir, mode, type_name, verbose=self.cfg.verbose, return_sequences=True)
         all_results = {}
-        
+
         for directory, sequences in pairs:
-            self.scene = directory.split('/')[4]
+            # Scene and method come from the path: .../<method>/<scene>/[eval/]ours_<iter>/<mode>
+            self.scene, self.method = scene_and_method(directory)
+            self.out_dir = os.path.join(out_dir, self.method, self.cfg.model_type)
             _log(self.cfg.verbose, f"\n{'='*100}\n[Running] {directory} with {len(sequences)} sequences.")
             
             # Process directory

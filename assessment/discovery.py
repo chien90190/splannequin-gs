@@ -6,9 +6,23 @@ from typing import List, Dict, Tuple, Union
 
 _NUM = re.compile(r'(\d+(?:\.\d+)?)')  # compile once
 
+def scene_and_method(directory: str) -> Tuple[str, str]:
+    """Scene and method of a render folder, with or without render.py's eval/ level:
+    .../<method>/<scene>/eval/ours_30000/fixed-time-view  or  .../<method>/<scene>/ours_30000/fixed-time-view"""
+    parts = os.path.normpath(directory).split(os.sep)
+    j = next((k for k in range(len(parts) - 1, -1, -1) if re.match(r'^ours_\d+$', parts[k])), None)
+    if j is None:                                    # no ours_<iter>: fall back to the eval/ folder
+        j = parts.index("eval") + 1 if "eval" in parts else len(parts)
+    k = j - 1
+    if k >= 0 and parts[k] == "eval":
+        k -= 1
+    scene = parts[k] if k >= 0 else "scene"
+    method = parts[k - 1] if k >= 1 else "method"
+    return scene, method
+
 def sort_key_for_scene(item, patterns=("bad-*", "failed-*"), regexes=(), demote=None):
-    p = item if isinstance(item, (tuple, list)) else item  # accept (path, …) or path
-    name = Path(p).parts[3].split('_')[0]
+    p = item[0] if isinstance(item, (tuple, list)) else item  # accept (path, …) or path
+    name = scene_and_method(p)[0].split('_')[0]
     demoted = (
         any(fnmatch.fnmatch(name, pat) for pat in patterns) or
         any(re.search(rx, name) for rx in regexes) or
@@ -71,6 +85,12 @@ def find_image_directories(
         f"{base_dir}/*/eval/*",
         f"{base_dir}/eval/*",
         f"{base_dir}/*/*/eval/*",
+        # scripts/train_*.sh move render.py's <model>/eval to renders/<method>/<scene>, without the eval/ level
+        f"{base_dir}/ours_*/{mode}/renders",
+        f"{base_dir}/ours_*/{mode}",
+        f"{base_dir}/ours_*/renders",
+        f"{base_dir}/*/ours_*/{mode}/renders",
+        f"{base_dir}/*/ours_*/renders",
     ]
 
     found_dirs = set()

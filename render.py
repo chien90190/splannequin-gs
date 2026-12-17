@@ -12,7 +12,6 @@ from scipy.linalg import svd
 import numpy as np
 import copy
 import time
-import csv
 
 from scene import Scene
 from gaussian_renderer import render, GaussianModel
@@ -320,17 +319,11 @@ def render_sequences(dataset, hyperparam, gaussian_stage, iteration, pipeline, m
         }
         
         for mode in modes:
-            log_path = os.path.join(dataset.model_path, "eval", f"ours_{scene.loaded_iter}", mode, f"fps.csv")
-            os.makedirs(os.path.dirname(log_path), exist_ok=True)
-            with open(log_path, 'w', newline='') as fps_log:
-                csv.writer(fps_log).writerow(['VideoName', 'FPS'])
-
             print(f"Rendering mode: {mode}")
             render_func = render_functions[mode]
             
             # Get time indices
             time_indices = get_time_indices(mode, eval_cameras, time_index_str)
-            fps_list = []
             for time_idx in time_indices:
                 
                 rendered_list, gt_list, render_fps, snapshot = render_func(eval_cameras, gaussians, pipeline, background, cam_type, frames=frames, time_index=time_idx)
@@ -343,11 +336,7 @@ def render_sequences(dataset, hyperparam, gaussian_stage, iteration, pipeline, m
                 # if snapshot is not None: scene.save_masked(video_dir + "/masked.ply", snapshot)
                 os.makedirs(video_dir, exist_ok=True)
                 imageio.mimwrite(os.path.join(video_dir, video_name), np.stack(renderings, 0), fps=fps, quality=8, macro_block_size=4)
-                print(f">> Saved {video_name}.")
-                
-                fps_list.append(render_fps)
-                with open(log_path, 'a', newline='') as fps_log:
-                    csv.writer(fps_log).writerow([video_name, render_fps])
+                print(f">> Saved {video_name}.")  # render speed is printed above as "Test FPS"
 
 if __name__ == "__main__":
     parser = ArgumentParser(description="Gaussian Splatting Rendering Script")
